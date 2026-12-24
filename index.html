@@ -45,6 +45,8 @@ nav svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.7;st
 .cov .alt small{font-size:12px}
 .shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:24px 16px;margin-top:18px;align-items:start}
 .shelf .op{text-align:left;padding:0;display:flex;flex-direction:column;justify-content:flex-start;width:100%}.shelf .cov{flex:none}
+.shelf .fin{width:100%;min-height:44px;margin-top:8px;border-radius:22px;background:var(--soft);font-weight:500}
+.seg{display:grid;grid-template-columns:repeat(2,1fr);background:var(--soft);border-radius:23px;padding:3px;margin-top:20px}.seg button{min-height:44px;border-radius:21px;padding:0 4px}.seg [aria-pressed=true]{background:var(--ink);color:#fff;font-weight:500}
 .shelf .rm{width:100%;min-height:44px;margin-top:8px;border:1px solid var(--red);border-radius:22px;color:var(--red);font-weight:500}
 .shelf b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:10px;font-family:"Nanum Myeongjo",serif;line-height:1.4;height:2.8em;flex:none;width:100%}
 .who{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
@@ -103,7 +105,8 @@ const okImg=u=>/^(https:\/\/|data:image\/(jpeg|png|webp|gif);base64,)/.test(u||'
 const okCol=c=>/^#[0-9a-f]{6}$/i.test(c)?c:COL[0];
 let db={members:[],books:[]},canSave=true;
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.members)&&Array.isArray(s.books))db=s}catch(e){canSave=false}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){toast('저장하지 못했습니다. 저장 공간이나 브라우저 설정을 확인해 주세요.');return false}}
+function save(){const ok=keep();if(ok)flush();return ok}
+function keep(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){toast('저장하지 못했습니다. 저장 공간이나 브라우저 설정을 확인해 주세요.');return false}}
 let tt;function toast(m){$('#toast').textContent=m;clearTimeout(tt);tt=setTimeout(()=>$('#toast').textContent='',3500)}
 const S={tab:'shelf',who:'all',st:'all',year:new Date().getFullYear(),q:'',res:null,msg:'',busy:false,book:null,page:0,find:''};
 let kakao='';try{kakao=localStorage.getItem(KEY+'-kakao')||'';S.rd=JSON.parse(localStorage.getItem(KEY+'-rd')||'null')}catch(e){}
@@ -111,7 +114,7 @@ try{S.who=localStorage.getItem(KEY+'-who')||'all'}catch(e){}
 const mem=()=>db.members.filter(m=>!m.del),books=()=>db.books.filter(b=>!b.del&&mem().some(m=>m.id===b.who));
 const M=id=>db.members.find(m=>m.id===id)||{name:'',color:COL[0]},B=id=>db.books.find(b=>b.id===id);
 const pages=b=>(b.notes||[]).filter(n=>!n.del);
-const status=b=>b.end?'done':b.start?'now':'wish',SN={all:'전체',now:'읽는 중',done:'완독',wish:'읽을 책'};
+const status=b=>b.end?'done':'now',SN={all:'전체',now:'읽는 중',done:'완독'};
 const touch=o=>{o.at=Date.now();return o};
 function cover(b){
   const c=['#3b443e','#4a3d32','#2f3947','#5c4b44','#4d4456'][[...(b.title||'')].reduce((a,x)=>a+x.charCodeAt(0),0)%5],u=okImg(b.cover);
@@ -128,7 +131,7 @@ function draw(top){
   app.innerHTML=!mem().length?welcome():S.book&&B(S.book)?note():V[S.tab]();
   if(!canSave)app.insertAdjacentHTML('afterbegin','<p class="err">이 화면에서는 기록이 저장되지 않습니다. 파일을 내려받아 크롬이나 엣지로 열어 주세요.</p>');
   if(top)scrollTo(0,0)}
-const welcome=()=>`<div class="card"><h2>함께 읽을 가족을 적어주세요</h2><p class="mute">쉼표로 구분합니다. 나중에 바꾸거나 더할 수 있습니다.</p><form data-f="welcome"><label for="names">가족 이름</label><input id="names" placeholder="엄마, 아빠, 첫째" required><p class="err"></p><button class="btn">시작하기</button></form></div>`;
+const welcome=()=>`<div class="card"><h2>함께 읽을 가족을 적어주세요</h2><p class="mute">쉼표로 구분합니다. 나중에 바꾸거나 더할 수 있습니다.</p><form data-f="welcome"><label for="names">가족 이름</label><input id="names" placeholder="엄마, 아빠, 첫째" required><p class="err"></p><button class="btn">시작하기</button></form></div>`+(cloud.st==='none'?'':share());
 const SITES={naver:['네이버',q=>q?'https://search.naver.com/search.naver?query='+encodeURIComponent(q+' 책'):'https://search.naver.com/'],kyobo:['교보문고',q=>q?'https://search.kyobobook.co.kr/search?keyword='+encodeURIComponent(q):'https://www.kyobobook.co.kr/'],google:['구글',q=>q?'https://www.google.com/search?q='+encodeURIComponent(q+' 책'):'https://www.google.com/']};
 const sites=()=>`<div class="row" style="margin-top:10px">${Object.entries(SITES).map(([k,[n,f]])=>`<a class="btn sub" data-a="site" data-v="${k}" href="${f('')}" target="_blank" rel="noopener noreferrer">${n}</a>`).join('')}</div>`;
 function hero(){
@@ -137,11 +140,11 @@ function hero(){
   const b=mine().filter(b=>status(b)==='now').sort((a,b)=>(b.at||0)-(a.at||0))[0];
   return `<section class="hi"><p>Quiet Reading Room</p><h2>${S.who==='all'?'우리 가족':esc(M(S.who).name)+'님'}, ${t}<br>문장을 마주할 시간입니다.</h2></section>
   <div class="goal"><div><span>${y}년 독서 목표</span>${g?`<span class="serif"><b>${n}</b> / ${g}권 <span class="mute">(${pc}%)</span></span>`:'<button class="btn sub" style="background:#fff" data-a="tab" data-v="family">목표 정하기</button>'}</div>${g?`<div class="track"><i style="width:${Math.min(100,pc)}%"></i></div>`:''}</div>
-  ${b?`<div class="card now">${cover(b)}<div><p>지금 읽는 책${S.who==='all'?` · ${esc(M(b.who).name)}`:''}</p><h3>${esc(b.title)}</h3><button class="btn" data-a="open" data-v="${esc(b.id)}">이어서 기록하기</button></div></div>`:''}`}
+  ${b?`<div class="card now">${cover(b)}<div><p>지금 읽는 책${S.who==='all'?` · ${esc(M(b.who).name)}`:''}</p><h3>${esc(b.title)}</h3><div class="row"><button class="btn" data-a="open" data-v="${esc(b.id)}">이어서 기록하기</button><button class="btn sub" data-a="finish" data-v="${esc(b.id)}">완독했어요</button></div></div></div>`:''}`}
 const V={
 shelf(){
-  const l=mine().filter(b=>S.st==='all'||status(b)===S.st).sort((a,b)=>({now:0,wish:1,done:2})[status(a)]-({now:0,wish:1,done:2})[status(b)]||(b.end||b.start||'').localeCompare(a.end||a.start||'')||b.made-a.made);
-  return hero()+`<div class="row" style="justify-content:space-between"><h2>서재</h2>${mine().length?`<button class="btn sub" data-a="edit" aria-pressed="${!!S.edit}">${S.edit?'정리 끝내기':'책 정리'}</button>`:''}</div>`+whoChips()+`<div class="chips">${Object.entries(SN).map(([k,n])=>`<button class="chip" data-a="st" data-v="${k}" aria-pressed="${S.st===k}">${n}</button>`).join('')}</div>`+(l.length?`<div class="shelf">${l.map(b=>`<div><button class="op" data-a="open" data-v="${esc(b.id)}">${cover(b)}<b>${esc(b.title)}</b><span class="who">${dot(M(b.who).color)}${esc(M(b.who).name)} · ${SN[status(b)]}</span></button>${S.edit?`<button class="rm" data-a="delbook" data-v="${esc(b.id)}" aria-label="${esc(b.title)} 삭제">삭제</button>`:''}</div>`).join('')}</div>`:`<div class="empty"><h2>아직 꽂힌 책이 없습니다</h2><p class="mute">책을 검색해 첫 독서 노트를 만들어 보세요.</p><button class="btn" data-a="tab" data-v="search">책 검색하기</button></div>`)},
+  const l=mine().filter(b=>S.st==='all'||status(b)===S.st).sort((a,b)=>({now:0,done:1})[status(a)]-({now:0,done:1})[status(b)]||(b.end||b.start||'').localeCompare(a.end||a.start||'')||b.made-a.made);
+  return hero()+`<div class="row" style="justify-content:space-between"><h2>서재</h2>${mine().length?`<button class="btn sub" data-a="edit" aria-pressed="${!!S.edit}">${S.edit?'정리 끝내기':'책 정리'}</button>`:''}</div>`+whoChips()+`<div class="chips">${Object.entries(SN).map(([k,n])=>`<button class="chip" data-a="st" data-v="${k}" aria-pressed="${S.st===k}">${n}</button>`).join('')}</div>`+(l.length?`<div class="shelf">${l.map(b=>`<div><button class="op" data-a="open" data-v="${esc(b.id)}">${cover(b)}<b>${esc(b.title)}</b><span class="who">${dot(M(b.who).color)}${esc(M(b.who).name)} · ${SN[status(b)]}</span></button>${S.edit?`<button class="rm" data-a="delbook" data-v="${esc(b.id)}" aria-label="${esc(b.title)} 삭제">삭제</button>`:status(b)==='now'?`<button class="fin" data-a="finish" data-v="${esc(b.id)}" aria-label="${esc(b.title)} 완독">완독했어요</button>`:''}</div>`).join('')}</div>`:`<div class="empty"><h2>아직 꽂힌 책이 없습니다</h2><p class="mute">책을 검색해 첫 독서 노트를 만들어 보세요.</p><button class="btn" data-a="tab" data-v="search">책 검색하기</button></div>`)},
 search(){
   return `<h2>책 검색</h2><form data-f="search" class="row" style="margin-top:14px"><input class="grow" id="q" type="search" aria-label="책 이름이나 ISBN" placeholder="책 이름이나 ISBN" value="${esc(S.q)}" required><button class="btn" ${S.busy?'disabled':''}>${S.busy?'찾는 중':'검색'}</button></form>
   ${mem().length>1?`<p class="mute" style="margin-top:16px">누구 서재에 넣을까요?</p><div class="chips" style="margin-top:6px">${mem().map(m=>`<button class="chip" data-a="rd" data-v="${esc(m.id)}" aria-pressed="${readers().includes(m.id)}">${dot(m.color)}${esc(m.name)}</button>`).join('')}</div>`:''}
@@ -165,7 +168,8 @@ stats(){
   ${D.map(d=>`<div class="card"><h3 class="row">${dot(d.m.color)}${esc(d.m.name)}</h3><div class="nums"><div><b>${d.n}</b><span>완독한 책</span></div><div><b>${d.now}</b><span>지금 읽는 책</span></div><div><b>${d.pg.toLocaleString()}</b><span>완독한 쪽수</span></div><div><b>${d.avg||'–'}</b><span>권당 평균 일수</span></div><div><b>${d.q}</b><span>남긴 문장</span></div></div>${+d.m.goal?`<p class="mute">${y}년 목표 ${+d.m.goal}권 중 ${d.n}권 (${Math.round(d.n/d.m.goal*100)}%)</p><div class="track" style="margin-top:6px;height:10px"><i style="width:${Math.min(100,d.n/d.m.goal*100)}%;background:${okCol(d.m.color)}"></i></div>`:''}${months([d],top([d]))}</div>`).join('')}`},
 family(){
   return `<h2>가족</h2><div class="card">${mem().map(m=>`<div class="mem"><input type="color" data-m="${esc(m.id)}" data-k="color" value="${okCol(m.color)}" aria-label="${esc(m.name)} 색"><div><label for="n${esc(m.id)}">이름</label><input id="n${esc(m.id)}" data-m="${esc(m.id)}" data-k="name" value="${esc(m.name)}"></div><div><label for="g${esc(m.id)}">한 해 목표</label><input id="g${esc(m.id)}" type="number" min="0" data-m="${esc(m.id)}" data-k="goal" value="${esc(m.goal||'')}" placeholder="권"></div><button class="btn warn" style="grid-column:2/-1;justify-self:end" data-a="delmem" data-v="${esc(m.id)}">${esc(m.name)} 삭제</button></div>`).join('')}<form data-f="addmem" class="row" style="margin-top:16px"><input class="grow" id="newmem" aria-label="새 가족 이름" placeholder="새 가족 이름" required><button class="btn">추가</button></form></div>
-  <div class="card"><h3>백업과 합치기</h3><p class="mute">기록은 지금 쓰는 이 브라우저에 저장됩니다. 다른 기기의 백업 파일을 불러오면 지금 기록에 합쳐지고, 같은 기록은 나중에 고친 쪽이 남습니다.</p><div class="row" style="margin-top:14px"><button class="btn" data-a="export">백업 파일 저장</button><button class="btn sub" data-a="pick">백업 불러와 합치기</button><input id="imp" type="file" accept=".json,application/json" hidden></div></div>`}
+  ${share()}
+  <div class="card"><h3>백업과 합치기</h3><p class="mute">기록은 지금 쓰는 이 브라우저에도 저장됩니다. 다른 기기의 백업 파일을 불러오면 지금 기록에 합쳐지고, 같은 기록은 나중에 고친 쪽이 남습니다.</p><div class="row" style="margin-top:14px"><button class="btn" data-a="export">백업 파일 저장</button><button class="btn sub" data-a="pick">백업 불러와 합치기</button><input id="imp" type="file" accept=".json,application/json" hidden></div></div>`}
 };
 function quick(b,P){
   const d=S.qd?.id===b.id?S.qd:{};
@@ -173,7 +177,7 @@ function quick(b,P){
 function note(){
   const b=B(S.book),P=pages(b),N=P.length+1;S.page=Math.max(0,Math.min(S.page,N-1));const n=P[S.page-1];
   const inner=n?`<p class="mute">${n.kind==='quote'?'남기고 싶은 문장':'독서 노트'} · ${fmt(n.date)}${n.p?` · ${esc(n.p)}쪽`:''}</p><div class="txt ${n.kind==='quote'?'quote':''}">${esc(n.text)}</div><div class="row"><button class="btn sub" data-a="editnote" data-v="${esc(n.id)}">고치기</button><button class="btn warn" data-a="delnote" data-v="${esc(n.id)}">삭제</button></div>`
-  :`<div class="front">${cover(b)}<div><h1>${esc(b.title)}</h1><dl><div><dt>읽은 사람</dt><dd>${esc(M(b.who).name)}</dd></div><div><dt>읽기 시작한 날</dt><dd>${fmt(b.start)}</dd></div><div><dt>완독한 날</dt><dd>${fmt(b.end)}</dd></div>${days(b.start,b.end)?`<div><dt>읽은 기간</dt><dd>${days(b.start,b.end)}일</dd></div>`:''}${[['저자',b.author],['출판사',b.pub],['출간일',b.date?.replaceAll('-','.')],['쪽수',+b.total?+b.total+'쪽':''],['ISBN',b.isbn]].map(([k,v])=>v?`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`:'').join('')}</dl><div class="row" style="margin-top:18px">${!b.start&&!b.end?'<button class="btn" data-a="start">오늘 읽기 시작</button>':!b.end?'<button class="btn" data-a="finish">오늘 완독</button>':''}<button class="btn sub" data-a="editbook">날짜·표지 고치기</button><button class="btn warn" data-a="delbook">책 삭제</button></div></div></div>${quick(b,P)}`;
+  :`<div class="front">${cover(b)}<div><h1>${esc(b.title)}</h1><div class="seg" role="group" aria-label="읽기 상태">${['now','done'].map(k=>`<button data-a="move" data-v="${k}" aria-pressed="${status(b)===k}">${SN[k]}</button>`).join('')}</div><dl><div><dt>읽은 사람</dt><dd>${esc(M(b.who).name)}</dd></div><div><dt>읽기 시작한 날</dt><dd>${fmt(b.start)}</dd></div><div><dt>완독한 날</dt><dd>${fmt(b.end)}</dd></div>${days(b.start,b.end)?`<div><dt>읽은 기간</dt><dd>${days(b.start,b.end)}일</dd></div>`:''}${[['저자',b.author],['출판사',b.pub],['출간일',b.date?.replaceAll('-','.')],['쪽수',+b.total?+b.total+'쪽':''],['ISBN',b.isbn]].map(([k,v])=>v?`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`:'').join('')}</dl><div class="row" style="margin-top:18px"><button class="btn sub" data-a="editbook">날짜·표지 고치기</button><button class="btn warn" data-a="delbook">책 삭제</button></div></div></div>${quick(b,P)}`;
   return `<button class="btn sub" data-a="close">서재로</button><article class="note">${inner}</article><div class="pager"><button class="btn sub" data-a="page" data-v="-1" ${S.page?'':'disabled'}>이전</button><span>${S.page+1} / ${N}</span><button class="btn sub" data-a="page" data-v="1" ${S.page<N-1?'':'disabled'}>다음</button></div><div class="row" style="margin-top:18px;justify-content:center">${S.page?'<button class="btn" data-a="newnote" data-v="note">노트 쓰기</button>':''}<button class="btn" data-a="newnote" data-v="quote">문장 남기기</button></div>`}
 const https=u=>(u||'').replace(/^http:/,'https:');
 /* 책 검색 */
@@ -224,7 +228,7 @@ function put(o){
   const old=JSON.stringify(db);let first;
   for(const who of w){let b=books().find(b=>b.who===who&&b.title===o.title);
     if(b){for(const k of['author','pub','isbn','date','total'])b[k]=b[k]||o[k]||'';b.cover=o.cover||b.cover||'';b.cover2=o.cover?o.cover2||'':b.cover2||''}
-    else{b={id:uid(),who,title:o.title,author:o.author||'',pub:o.pub||'',isbn:o.isbn||'',date:o.date||'',total:o.total||'',cover:o.cover||'',cover2:o.cover2||'',start:'',end:'',notes:[],made:Date.now()};db.books.push(b)}
+    else{b={id:uid(),who,title:o.title,author:o.author||'',pub:o.pub||'',isbn:o.isbn||'',date:o.date||'',total:o.total||'',cover:o.cover||'',cover2:o.cover2||'',start:today(),end:'',notes:[],made:Date.now()};db.books.push(b)}
     touch(b);first=first||b}
   if(!save()){db=JSON.parse(old);return}
   S.q='';S.res=null;S.msg='';S.tab='shelf';S.st='all';if(!w.includes(S.who))S.who='all';draw(1);toast(`‘${o.title}’을(를) 서재에 넣었습니다`)}
@@ -242,9 +246,12 @@ rd(v){S.q=$('#q').value;const l=readers();S.rd=l.includes(v)?l.filter(x=>x!==v):
 async paste(){try{for(const it of await navigator.clipboard.read()){const t=it.types.find(t=>t.startsWith('image/'));if(t)return quickCover(await it.getType(t));if(it.types.includes('text/plain')){const tx=(await(await it.getType('text/plain')).text()).trim();if(tx.startsWith('여백:')&&incoming(tx.slice(3)))return;const u=imgUrl(tx);if(u)return quickCover(u)}}toast('복사된 그림이 없습니다. 표지에서 ‘이미지 복사’를 먼저 해주세요.')}catch(e){toast('버튼으로 읽지 못했습니다. Ctrl+V를 눌러 주세요.')}},manual(){bookForm({title:$('#q')?.value.trim()||S.q,author:'',start:today(),end:''},true)},
 tog(v,e){e.setAttribute('aria-pressed',e.getAttribute('aria-pressed')!=='true')},cancel(){dlg.close()},photo(){$('#ph').click()},
 site(v,e){e.href=SITES[v][1]((dlg.open?$('#bt'):$('#q')).value.trim())},
-start(){touch(B(S.book)).start=today();save();draw()},finish(){touch(B(S.book)).end=today();save();draw();toast('완독을 축하합니다')},
+move(v){const b=B(S.book);if(v===status(b))return;if(v==='done')return A.finish(b.id);
+  ask('읽는 중으로 되돌릴까요? 완독한 날은 지워집니다.','옮기기',()=>{const b=touch(B(S.book));b.end='';b.start=b.start||today();toast('‘읽는 중’으로 옮겼습니다')})},
+finish(v){const b=B(v);cur={id:v};open(`<form data-f="finish"><h2>‘${esc(b.title)}’을(를) 완독으로 옮깁니다</h2><div class="two"><div><label for="fs">읽기 시작한 날</label><input id="fs" type="date" value="${esc(b.start)}"></div><div><label for="fd">완독한 날</label><input id="fd" type="date" value="${today()}" required></div></div>${acts('완독으로 옮기기')}</form>`)},
 editbook(){bookForm(B(S.book),false)},newnote(v){noteForm(v)},editnote(v){const n=pages(B(S.book)).find(n=>n.id===v);noteForm(n.kind,n)},
 delnote(v){ask('이 쪽을 삭제할까요?','삭제',()=>{const n=B(S.book).notes.find(n=>n.id===v);touch(n).del=1;n.text=''})},
+logout(){cloud.u.signOut(cloud.auth);cloud.uid='';toast('로그아웃했습니다. 기록은 이 기기에 남아 있습니다.')},resync(){if(cloud.uid)begin();else location.reload()},
 edit(){S.edit=!S.edit;draw()},
 delbook(v){if(dlg.open)dlg.close();const id=v||S.book,b=B(id),n=pages(b).length;ask(`‘${b.title}’을(를) 삭제할까요?${n?` 노트와 문장 ${n}개도 함께 사라집니다.`:''} 되돌릴 수 없습니다.`,'삭제',()=>{touch(b).del=1;b.notes=[];b.cover='';b.cover2='';S.book=null;if(!mine().length)S.edit=false;toast('삭제했습니다')})},
 delmem(v){const c=books().filter(b=>b.who===v).length;ask(`${M(v).name}을(를) 삭제할까요?${c?` 책 ${c}권의 기록도 함께 사라집니다.`:''}`,'삭제',()=>{touch(M(v)).del=1;db.books.filter(b=>b.who===v).forEach(b=>{touch(b).del=1;b.notes=[];b.cover=''})})},
@@ -253,6 +260,9 @@ pick(){$('#imp').click()}};
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t&&!t.disabled)A[t.dataset.a](t.dataset.v,t)});
 const newMem=name=>touch({id:uid(),name,color:COL[db.members.length%COL.length],goal:''});
 const F={
+finish(){const a=$('#fs').value,e=$('#fd').value,b=B(cur.id);if(!e)return'완독한 날을 골라주세요.';if(a&&e<a)return'완독한 날이 시작한 날보다 빠릅니다.';const o=[b.start,b.end];b.start=a;b.end=e;touch(b);if(!save()){[b.start,b.end]=o;return'저장하지 못했습니다.'}dlg.close();draw();toast(`완독을 축하합니다. ${e.slice(0,4)}년 통계에 들어갔습니다`)},
+login(){const f=document.querySelector('[data-f=login]'),b=f.querySelector('button');b.disabled=true;
+  cloud.u.signInWithEmailAndPassword(cloud.auth,$('#fe').value.trim(),$('#fp').value).catch(e=>{const k=e.code||'';b.disabled=false;f.querySelector('.err').textContent=/credential|password|user-not-found|invalid-email/.test(k)?'이메일이나 비밀번호가 맞지 않습니다.':/too-many/.test(k)?'여러 번 틀려 잠시 막혔습니다. 조금 뒤에 다시 해주세요.':/network/.test(k)?'인터넷 연결을 확인해 주세요.':/not-allowed|configuration/.test(k)?'Firebase에서 이메일 로그인을 먼저 켜 주세요.':'로그인하지 못했습니다. ('+k+')'})},
 quick(){const b=B(S.book),t=$('#qt').value.trim();if(!t)return'노트를 적어주세요.';
   const old=JSON.stringify(b);if(!b.start&&!b.end)b.start=today();b.notes.push(touch({id:uid(),kind:'note',made:Date.now(),text:t,p:'',date:today()}));touch(b);
   if(!save()){db.books[db.books.indexOf(b)]=JSON.parse(old);return'저장하지 못했습니다. 글을 복사해 두고 다시 해보세요.'}S.qd=null;draw();toast('기록했습니다')},
@@ -274,7 +284,46 @@ note(){const t=$('#nt').value.trim();if(!t)return'내용을 적어주세요.';co
   if(!save())return'저장하지 못했습니다. 글을 복사해 두고 다시 해보세요.';S.page=pages(b).indexOf(n)+1;dlg.close();draw()},
 ask(){cur.fn();save();dlg.close();draw()}};
 document.addEventListener('submit',e=>{e.preventDefault();const m=F[e.target.dataset.f]();if(m)e.target.querySelector('.err').textContent=m});
-function merge(a,b){const map=new Map(a.map(x=>[x.id,x]));for(const x of b){if(!x||typeof x.id!=='string')continue;const o=map.get(x.id);if(!o){map.set(x.id,x);continue}const notes=x.notes||o.notes?merge(o.notes||[],x.notes||[]):null,w=(x.at||0)>(o.at||0)?x:o;map.set(x.id,notes?{...w,notes:w.del?[]:notes}:w)}return[...map.values()]}
+const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort(([a],[b])=>a<b?-1:1)):x);
+function merge(a,b){const map=new Map(a.map(x=>[x.id,x]));for(const x of b){if(!x||typeof x.id!=='string')continue;const o=map.get(x.id);if(!o){map.set(x.id,x);continue}
+  const bare=y=>canon({...y,notes:0}),d=(x.at||0)-(o.at||0),w=d>0||(d===0&&bare(x)>bare(o))?x:o;
+  map.set(x.id,x.notes||o.notes?{...w,notes:w.del?[]:merge(o.notes||[],x.notes||[]).sort((m,n)=>(m.made||0)-(n.made||0)||(m.id<n.id?-1:1))}:w)}return[...map.values()]}
+/* 가족 기록 공유 (Firebase) */
+const FB='https://www.gstatic.com/firebasejs/13.4.0/';
+const cloud={st:'none',msg:'',ready:false,uid:'',sent:{members:new Map(),books:new Map()},off:[]};
+async function cloudBoot(){
+  if(!/^http/.test(location.protocol))return;
+  let c;try{const q=await fetch('firebase-config.js',{cache:'no-store'});if(!q.ok)return;const t=await q.text(),o={};for(const k of['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId']){const m=t.match(new RegExp('["\']?'+k+'["\']?\\s*:\\s*["\']([^"\']+)["\']'));if(m)o[k]=m[1]}if(!o.apiKey||!o.projectId){cloud.st='bad';draw();return}c=o}catch(e){return}
+  cloud.st='busy';cloud.msg='연결하는 중입니다.';draw();
+  try{const[a,u,f]=await Promise.all(['app','auth','firestore'].map(n=>import(FB+'firebase-'+n+'.js')));cloud.u=u;cloud.f=f;const app=a.initializeApp(c);cloud.auth=u.getAuth(app);cloud.fs=f.getFirestore(app);
+    u.onAuthStateChanged(cloud.auth,x=>{stopCloud();if(x){cloud.uid=x.uid;cloud.mail=x.email||'';begin()}else{cloud.st='out';cloud.msg='';calm()}})}
+  catch(e){cloud.st='wait';cloud.msg='공유 기능을 불러오지 못했습니다. 인터넷 연결을 확인하고 앱을 다시 열어 주세요.';draw()}}
+function stopCloud(){cloud.off.forEach(f=>f());cloud.off=[];cloud.ready=false;cloud.sent={members:new Map(),books:new Map()}}
+const col=c=>cloud.f.collection(cloud.fs,'families',cloud.uid,c);
+function absorb(list,inc){let ch=false;for(const x of inc){if(!x||typeof x.id!=='string')continue;const o=list.find(y=>y.id===x.id);if(!o){list.push(x);ch=true;continue}const m=merge([o],[x])[0];if(canon(m)!==canon(o)){const k=JSON.parse(canon(m));Object.keys(o).forEach(n=>delete o[n]);Object.assign(o,k);ch=true}}return ch}
+let going=false;
+async function begin(){
+  if(going||cloud.ready||!cloud.uid)return;going=true;cloud.st='busy';cloud.msg='가족 기록을 불러오는 중입니다.';calm();const uid=cloud.uid;
+  try{const[m,b]=await Promise.all([cloud.f.getDocsFromServer(col('members')),cloud.f.getDocsFromServer(col('books'))]);if(uid!==cloud.uid)return;
+    const R={members:m.docs.map(d=>d.data()),books:b.docs.map(d=>d.data())};
+    for(const c in R)R[c].forEach(x=>cloud.sent[c].set(x.id,canon(x)));
+    let first=true;try{first=localStorage.getItem(KEY+'-fam')!==uid}catch(e){}
+    if(first)for(const l of mem()){if(R.members.some(x=>x.id===l.id))continue;const same=R.members.find(x=>!x.del&&x.name===l.name);if(same){db.books.forEach(k=>{if(k.who===l.id)k.who=same.id});db.members.splice(db.members.indexOf(l),1);if(S.who===l.id)S.who=same.id;if(S.rd)S.rd=S.rd.map(i=>i===l.id?same.id:i)}}
+    absorb(db.members,R.members);absorb(db.books,R.books);if(!keep())throw Error('storage');try{localStorage.setItem(KEY+'-fam',uid)}catch(e){}
+    cloud.ready=true;cloud.st='on';cloud.msg='';flush();
+    for(const c of['members','books'])cloud.off.push(cloud.f.onSnapshot(col(c),q=>{const inc=[];q.docChanges().forEach(d=>{if(d.type==='removed'||d.doc.metadata.hasPendingWrites)return;const x=d.doc.data();cloud.sent[c].set(x.id,canon(x));inc.push(x)});if(!inc.length)return;if(absorb(db[c],inc)){keep();calm()}flush()},cloudErr));
+    draw()}
+  catch(e){cloudErr(e)}finally{going=false}}
+function flush(){if(!cloud.ready)return;for(const c of['members','books'])for(const o of db[c]){const j=canon(o),id=o.id,sent=cloud.sent[c];if(sent.get(id)===j)continue;sent.set(id,j);cloud.f.setDoc(cloud.f.doc(cloud.fs,'families',cloud.uid,c,id),JSON.parse(j)).catch(e=>{sent.delete(id);cloudErr(e)})}}
+function cloudErr(e){const k=String(e&&e.code||'');cloud.st=cloud.ready?'on':'wait';cloud.msg=/permission/.test(k)?'기록을 볼 권한이 없습니다. Firestore의 규칙을 확인해 주세요.':/not-found/.test(k)?'Firestore 데이터베이스를 먼저 만들어 주세요.':/exhausted/.test(k)?'오늘 무료 사용량을 넘었습니다. 기록은 이 기기에 남아 있고 나중에 맞춰집니다.':/invalid-argument/.test(k)?'너무 큰 기록이 있어 일부를 공유하지 못했습니다.':'지금은 연결되지 않습니다. 기록은 이 기기에 저장되고, 연결되면 맞춰집니다.';calm()}
+/* 글을 쓰는 중에는 화면을 다시 그리지 않음 */
+function calm(){if(dlg.open||(app.contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!cloudForm()))return;draw()}
+const cloudForm=()=>!!document.activeElement.closest('[data-f=login]')&&cloud.st!=='out';
+addEventListener('online',()=>{if(cloud.uid&&!cloud.ready)begin()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cloud.uid&&!cloud.ready)begin()});
+const share=()=>`<div class="card"><h3>가족 기록 함께 보기</h3>${{none:'<p class="mute">아직 연결되지 않았습니다. 연결 파일(firebase-config.js)을 GitHub에 올리면 여기에 로그인 칸이 나옵니다.</p>',bad:'<p class="err">firebase-config.js에서 연결 정보를 찾지 못했습니다. Firebase에서 복사한 내용을 다시 붙여넣어 주세요.</p>',busy:`<p class="mute" role="status">${esc(cloud.msg)}</p>`,
+  out:'<p class="mute">가족 공용 계정으로 한 번 로그인하면, 이 휴대폰의 기록이 가족 기록과 자동으로 합쳐집니다.</p><form data-f="login"><label for="fe">가족 공용 이메일</label><input id="fe" type="email" autocomplete="username" required><label for="fp">비밀번호</label><input id="fp" type="password" autocomplete="current-password" required><p class="err" role="alert"></p><button class="btn">로그인</button></form>',
+  on:`<p role="status">가족 기록과 연결되어 있습니다.</p>${cloud.msg?`<p class="err">${esc(cloud.msg)}</p>`:''}<button class="btn sub" style="margin-top:12px" data-a="logout">이 기기에서 로그아웃</button>`,wait:`<p class="err" role="status">${esc(cloud.msg)}</p><button class="btn sub" data-a="resync">다시 연결</button>`}[cloud.st]}</div>`;
 async function usePhoto(f){const mine=cur;try{mine.photo=await shrink(f);if(cur===mine)$('#pv').innerHTML=cover({title:$('#bt').value,cover:mine.photo})}catch(x){dlg.querySelector('.err').textContent='이 사진은 열 수 없습니다. JPG나 PNG로 해보세요.'}}
 document.addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));
   if(dlg.open){if(f&&$('#pv')){e.preventDefault();usePhoto(f)}return}
@@ -292,7 +341,7 @@ document.addEventListener('input',e=>{if(e.target.id==='qt')S.qd={id:S.book,t:e.
 document.addEventListener('compositionend',e=>{if(e.target.id==='find'){S.find=e.target.value;refind(e.target)}});
 function refind(t){const p=t.selectionStart;draw();const n=$('#find');n.focus();n.setSelectionRange(p,p)}
 document.addEventListener('keydown',e=>{if(!S.book||dlg.open||/INPUT|TEXTAREA/.test(e.target.tagName))return;const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(d){S.page+=d;draw()}});
-draw();fromHash();
+draw();fromHash();cloudBoot();
 }
 </script>
 </body>
